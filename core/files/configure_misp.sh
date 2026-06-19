@@ -306,6 +306,98 @@ set_up_aad() {
     sudo -u www-data /var/www/MISP/app/Console/cake Admin setSetting -q "Security.require_password_confirmation" false
 }
 
+set_up_entra() {
+    if [[ "$ENTRA_AUTH_ENABLE" != "true" ]]; then
+        echo "... Entra authentication disabled"
+        return
+    fi
+
+    # Check required variables
+    check_env_vars ENTRA_CLIENT_ID ENTRA_CLIENT_SECRET ENTRA_TENANT ENTRA_REDIRECT_URI ENTRA_AUTH_PROVIDER ENTRA_AUTH_PROVIDER_USER
+
+    # Optional variables with safe defaults / fallbacks
+    if [[ -z "$ENTRA_AUTH_PROPERTY_NAME" ]]; then
+        ENTRA_AUTH_PROPERTY_NAME="userPrincipalName"
+    fi
+    if [[ -z "$ENTRA_ORGANISATION_PROPERTY" ]]; then
+        ENTRA_ORGANISATION_PROPERTY="organization"
+    fi
+    if [[ -z "$ENTRA_ORGANISATION_UUID_PROPERTY" ]]; then
+        ENTRA_ORGANISATION_UUID_PROPERTY="organization_uuid"
+    fi
+    if [[ -z "$ENTRA_CHECK_GROUPS" ]]; then
+        ENTRA_CHECK_GROUPS="false"
+    fi
+    if [[ -z "$ENTRA_UPDATE_USER_ROLE" ]]; then
+        ENTRA_UPDATE_USER_ROLE="true"
+    fi
+    if [[ -z "$ENTRA_UPDATE_USER_ORG" ]]; then
+        ENTRA_UPDATE_USER_ORG="true"
+    fi
+    if [[ -z "$ENTRA_ROLE_MAPPER" ]]; then
+        ENTRA_ROLE_MAPPER="{}"
+    fi
+
+    if ! jq -e . >/dev/null 2>&1 <<< "$ENTRA_ROLE_MAPPER"; then
+        echo "ERROR: ENTRA_ROLE_MAPPER must be valid JSON when Entra auth is enabled"
+        exit 1
+    fi
+
+    if [[ "$(jq -r 'type' <<< "$ENTRA_ROLE_MAPPER")" != "object" ]]; then
+        echo "ERROR: ENTRA_ROLE_MAPPER must be a JSON object (example: {\"Group\":\"__default\"})"
+        exit 1
+    fi
+
+    # Configure EntraAuth as active auth mechanism
+    sudo -u www-data php /var/www/MISP/tests/modify_config.php modify "{
+        \"Security\": {
+            \"auth\": [\"EntraAuth.EntraAuthenticate\"]
+        }
+    }" > /dev/null
+
+    # ENTRA_SCOPE may be intentionally left empty so the plugin computes scopes.
+    if [[ -n "${ENTRA_SCOPE}" ]]; then
+        entra_scope_line="\"scope\": \"${ENTRA_SCOPE}\","
+    else
+        entra_scope_line=""
+    fi
+
+    # Configure Entra plugin settings in MISP
+    sudo -u www-data php /var/www/MISP/tests/modify_config.php modify "{
+        \"EntraAuth\": {
+            \"client_id\": \"${ENTRA_CLIENT_ID}\",
+            \"entra_tenant\": \"${ENTRA_TENANT}\",
+            \"client_secret\": \"${ENTRA_CLIENT_SECRET}\",
+            \"redirect_uri\": \"${ENTRA_REDIRECT_URI}\",
+            \"auth_provider\": \"${ENTRA_AUTH_PROVIDER}\",
+            \"auth_provider_user\": \"${ENTRA_AUTH_PROVIDER_USER}\",
+            ${entra_scope_line}
+            \"auth_property_name\": \"${ENTRA_AUTH_PROPERTY_NAME}\",
+            \"organisation_property\": \"${ENTRA_ORGANISATION_PROPERTY}\",
+            \"organisation_uuid_property\": \"${ENTRA_ORGANISATION_UUID_PROPERTY}\",
+            \"default_org\": \"${ENTRA_DEFAULT_ORG}\",
+            \"check_entra_groups\": ${ENTRA_CHECK_GROUPS},
+            \"misp_user\": \"${ENTRA_GROUP_USER}\",
+            \"misp_orgadmin\": \"${ENTRA_GROUP_ORGADMIN}\",
+            \"misp_siteadmin\": \"${ENTRA_GROUP_SITEADMIN}\",
+            \"update_user_role\": ${ENTRA_UPDATE_USER_ROLE},
+            \"update_user_org\": ${ENTRA_UPDATE_USER_ORG},
+            \"role_mapper\": ${ENTRA_ROLE_MAPPER}
+        }
+    }" > /dev/null
+
+    # Disable self-management, username change, and password change to prevent
+    # users from bypassing Entra login flow.
+    sudo -u www-data /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.disableUserSelfManagement" true
+    sudo -u www-data /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.disable_user_login_change" true
+    sudo -u www-data /var/www/MISP/app/Console/cake Admin setSetting -q "MISP.disable_user_password_change" true
+
+    # Disable password confirmation as stated at https://github.com/MISP/MISP/issues/8116
+    sudo -u www-data /var/www/MISP/app/Console/cake Admin setSetting -q "Security.require_password_confirmation" false
+
+    echo "... Entra authentication enabled"
+}
+
 set_up_custom_auth() {
     if [[ "$CUSTOM_AUTH_ENABLE" == "true" ]]; then
         # OPTIONAL:
@@ -737,6 +829,8 @@ echo "MISP | Set Up apachesecureauth ..." && set_up_apachesecureauth
 echo "MISP | Set Up LDAP ..." && set_up_ldap
 
 echo "MISP | Set Up AAD ..." && set_up_aad
+
+echo "MISP | Set Up Entra ..." && set_up_entra
 
 echo "MISP | Set Up CustomAuth ..." && set_up_custom_auth
 

@@ -273,6 +273,61 @@ Valid options for `OIDC_AUTH_METHOD` are:
 - `client_secret_jwt`: _not tested_
 - `private_key_jwt`: _not tested_
 
+#### Entra Authentication
+
+Entra Auth is implemented through the MISP EntraAuth plugin.
+
+When `ENTRA_AUTH_ENABLE=true`, these variables are required:
+
+- `ENTRA_CLIENT_ID`
+- `ENTRA_CLIENT_SECRET`
+- `ENTRA_TENANT`
+- `ENTRA_REDIRECT_URI`
+- `ENTRA_AUTH_PROVIDER`
+- `ENTRA_AUTH_PROVIDER_USER`
+
+Optional variables use defaults/fallbacks:
+
+- `ENTRA_SCOPE`: empty value means EntraAuth computes scopes dynamically.
+- `ENTRA_AUTH_PROPERTY_NAME`: defaults to `userPrincipalName`.
+- `ENTRA_ORGANISATION_PROPERTY`: defaults to `organization`.
+- `ENTRA_ORGANISATION_UUID_PROPERTY`: defaults to `organization_uuid`.
+- `ENTRA_DEFAULT_ORG`: optional fallback org when org claims are absent or invalid.
+- `ENTRA_CHECK_GROUPS`: defaults to `false`.
+- `ENTRA_GROUP_USER`, `ENTRA_GROUP_ORGADMIN`, `ENTRA_GROUP_SITEADMIN`: optional legacy group-to-role inputs used when `ENTRA_ROLE_MAPPER` is empty.
+- `ENTRA_UPDATE_USER_ROLE`: defaults to `true`.
+- `ENTRA_UPDATE_USER_ORG`: defaults to `true`.
+- `ENTRA_ROLE_MAPPER`: defaults to `{}` and must be valid JSON object.
+
+Startup fails fast if a required variable is missing or if `ENTRA_ROLE_MAPPER`
+is invalid JSON.
+
+Example configuration:
+
+```bash
+ENTRA_AUTH_ENABLE=true
+ENTRA_CLIENT_ID=[client_id]
+ENTRA_CLIENT_SECRET=[client_secret]
+ENTRA_TENANT=[tenant_id_or_common]
+ENTRA_REDIRECT_URI="https://<MISP_URL>/users/login"
+ENTRA_AUTH_PROVIDER="https://login.microsoftonline.com/"
+ENTRA_AUTH_PROVIDER_USER="https://graph.microsoft.com"
+ENTRA_SCOPE=""
+ENTRA_AUTH_PROPERTY_NAME=userPrincipalName
+ENTRA_ORGANISATION_PROPERTY=organization
+ENTRA_ORGANISATION_UUID_PROPERTY=organization_uuid
+ENTRA_DEFAULT_ORG=1
+ENTRA_CHECK_GROUPS=false
+ENTRA_GROUP_USER="Misp Users"
+ENTRA_GROUP_ORGADMIN="Misp Org Admins"
+ENTRA_GROUP_SITEADMIN="Misp Site Admins"
+ENTRA_UPDATE_USER_ROLE=true
+ENTRA_UPDATE_USER_ORG=true
+ENTRA_ROLE_MAPPER='{"Misp Site Admins":"__siteadmin","Misp Org Admins":"__orgadmin","Misp Users":"__default"}'
+```
+
+`ENTRA_SCOPE` is optional. If it is empty, EntraAuth computes a scope based on your group-check and role-mapper settings.
+
 #### CustomAuth
 
 You can add authentication using the `Plugin.CustomAuth` plugin as described here https://www.circl.lu/doc/misp/appendices/#appendix-a-external-authentication. It will use a user provided http header to authenticate the user. This is useful where MISP runs behind an authenticating reverse proxy server.

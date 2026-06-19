@@ -117,6 +117,7 @@ init_misp_data_files(){
         chmod +w $MISP_APP_CONFIG_PATH/bootstrap.php
         safe_sed_i -z "s|CakePlugin::loadAll(array(.*CakeResque.*));||g" $MISP_APP_CONFIG_PATH/bootstrap.php
         safe_sed_i "s|CakePlugin::load('AadAuth');||g" $MISP_APP_CONFIG_PATH/bootstrap.php
+        safe_sed_i "s|CakePlugin::load('EntraAuth');||g" $MISP_APP_CONFIG_PATH/bootstrap.php
         safe_sed_i "s|CakePlugin::load('CertAuth');||g" $MISP_APP_CONFIG_PATH/bootstrap.php
         safe_sed_i "s|CakePlugin::load('LdapAuth');||g" $MISP_APP_CONFIG_PATH/bootstrap.php
         safe_sed_i "s|CakePlugin::load('LinOTPAuth');||g" $MISP_APP_CONFIG_PATH/bootstrap.php
@@ -130,6 +131,10 @@ init_misp_data_files(){
 
 if (Configure::read('AadAuth')) {
     CakePlugin::load('AadAuth');
+}
+
+if (Configure::read('EntraAuth')) {
+    CakePlugin::load('EntraAuth');
 }
 
 if (Configure::read('CertAuth')) {
